@@ -8,8 +8,8 @@ type Range = {
 };
 
 // Each note is represented by a number, increase by 1 as the note is semi-tone higher.
-// I want the keyboard to start at F2,
-// but I also want C to be the number that has no remainder when divided by 12
+// I want the keyboard to start at F2. But for my sanity, 
+// I also want C to be the number that has no remainder when divided by 12
 // So, the array will start at 5 (F2)
 export const entireRange: number[] = []; // F2 to E5
 for (let i = 5; i <= 40; i++) {
@@ -38,3 +38,10 @@ export const isWithinRange = (note: number, range: [number, number]) => {
     }
     return false;
 };
+
+export const sopranoIsLow = (note: number) => {
+    if (note <= 35) {
+        return true
+    }
+    return false
+}

@@ -1,7 +1,7 @@
 import { createContext, useState } from "react";
 import type {
     ChordType,
-    CurrChord,
+    Chord,
     Oscs,
     Triad,
     Voicing,
@@ -9,12 +9,12 @@ import type {
 } from "../type/type";
 import { startingRange, range } from "../global/range";
 import { findFrequency } from "../global/frequency";
-import { isWithinRange } from "../global/range";
+import { isWithinRange, sopranoIsLow } from "../global/range";
 
 const actx = new AudioContext();
 const out = actx.destination;
 
-const initialCurrChord: CurrChord = {
+const notPlayingChord: Chord = {
     bass: null,
     tenor: null,
     alto: null,
@@ -32,7 +32,7 @@ const initialOscs: Oscs = {
 
 type SoundContextType = {
     chordType: ChordType;
-    currChord: CurrChord;
+    currChord: Chord;
     changeChordType: (type: ChordType) => void;
     changeSoundType: (type: OscillatorType) => void;
     playNote: (note: number) => void;
@@ -42,7 +42,7 @@ type SoundContextType = {
 
 const SoundContext = createContext<SoundContextType>({
     chordType: "major",
-    currChord: initialCurrChord,
+    currChord: notPlayingChord,
     changeChordType: (type: ChordType) => console.log(type),
     changeSoundType: (type: OscillatorType) => console.log(type),
     playNote: (note: number) => console.log(note),
@@ -53,7 +53,7 @@ const SoundContext = createContext<SoundContextType>({
 function SoundProvider({ children }: { children: React.ReactNode }) {
     const [chordType, setChordType] = useState<ChordType>("major");
     const [soundType, setSoundType] = useState<OscillatorType>("triangle");
-    const [currChord, setCurrChord] = useState<CurrChord>(initialCurrChord);
+    const [currChord, setCurrChord] = useState<Chord>(notPlayingChord);
     const [oscs, setOscs] = useState<Oscs>(initialOscs);
 
     const changeChordType = (type: ChordType) => {
@@ -85,7 +85,7 @@ function SoundProvider({ children }: { children: React.ReactNode }) {
         oscNode.stop(time + 0.5);
 
         setTimeout(() => {
-            setCurrChord(initialCurrChord);
+            setCurrChord(notPlayingChord);
         }, 500);
     };
 
@@ -228,25 +228,26 @@ function SoundProvider({ children }: { children: React.ReactNode }) {
 
         const isCompleteTriad = (voicing: Voicing, isStrict: boolean) => {
             // For 4-part voicing, for simple triad,
-            // it's best if it's consisted of 2 root note, 1 third note and 1 fifth note
-            // But it's ok if it's consisted of 1 root note, 2 third note and 1 fifth note
-            // 1 root note, 1 third note and 2 fifth note
+            // If `isStrict=true`, chord will be consisted of 2 root note, 1 third note and 1 fifth note.
+            // (This is the best (safest) according to voicing principle)
+            // But if `isStrict=False`, chord can be consisted of 1 root note, 2 third note and 1 fifth note,
+            // Or 1 root note, 1 third note and 2 fifth note
             // Or 3 root note and 1 third note
-            // (Note that when musicians call second note, third note etc., they mean 'a single note'.
-            // Third note means the note that is major 3rd or minor 3rd from the root.)
+            // (Find out more about root, 3rd, 5th in README)
             const qualifiedNoteChoices = isStrict
                 ? [{ root: 2, third: 1, fifth: 1 }]
                 : [
-                      { root: 2, third: 1, fifth: 1 },
-                      { root: 1, third: 2, fifth: 1 },
-                      { root: 1, third: 1, fifth: 2 },
-                      { root: 3, third: 1, fifth: 0 },
-                  ];
+                    { root: 2, third: 1, fifth: 1 },
+                    { root: 1, third: 2, fifth: 1 },
+                    { root: 1, third: 1, fifth: 2 },
+                    { root: 3, third: 1, fifth: 0 },
+                ];
 
             let root = 0;
             let third = 0;
             let fifth = 0;
 
+            // Count root, 3rd, 5th note in the chord
             for (let i = 0; i < voicing.length; i++) {
                 const note = voicing[i] % 12;
                 if (note === nextTriad[0]) {
@@ -271,7 +272,7 @@ function SoundProvider({ children }: { children: React.ReactNode }) {
         };
 
         const noOverlap = (voicing: Voicing) => {
-            // bass must not be higher than tenor, tenor must not be higher than alto, ...
+            // bass must not be higher than tenor, tenor must not be higher than alto, and so on ...
             for (let i = 1; i < voicing.length; i++) {
                 if (voicing[i - 1] >= voicing[i]) {
                     return false;
@@ -281,7 +282,8 @@ function SoundProvider({ children }: { children: React.ReactNode }) {
         };
 
         const notTooFarApart = (voicing: Voicing) => {
-            // tenor-alto and alto-soprano must not be more than an octave apart
+            // tenor-alto and alto-soprano must NOT be more than an octave apart 
+            // (It's ok if bass-tenor is more than an octave apart)
             if (voicing[2] - voicing[1] > 12 || voicing[3] - voicing[2] > 12) {
                 return false;
             }
@@ -323,29 +325,60 @@ function SoundProvider({ children }: { children: React.ReactNode }) {
             tenorChoicesArr: number[],
             isStrict: boolean
         ) => {
-            for (let i = 0; i < sopranoChoicesArr.length; i++) {
-                const sopranoNote = sopranoChoicesArr[i];
-                for (let j = 0; j < altoChoicesArr.length; j++) {
-                    const altoNote = altoChoicesArr[j];
-                    for (let k = 0; k < tenorChoicesArr.length; k++) {
-                        const tenorNote = tenorChoicesArr[k];
+            if (currChord.soprano === null) return
 
-                        const candidateVoicing: Voicing = [
-                            bassNote,
-                            tenorNote,
-                            altoNote,
-                            sopranoNote,
-                        ];
-                        if (
-                            noOverlap(candidateVoicing) &&
-                            notTooFarApart(candidateVoicing) &&
-                            isCompleteTriad(candidateVoicing, isStrict) &&
-                            noPerfectParallel(candidateVoicing)
-                        ) {
-                            return candidateVoicing;
+            if (sopranoIsLow(currChord.soprano)) {
+                // try all possible combination by starting with 'higher' note.
+                for (let i = tenorChoicesArr.length - 1; i >= 0; i--) {
+                    const tenorNote = tenorChoicesArr[i];
+                    for (let j = altoChoicesArr.length - 1; j >= 0; j--) {
+                        const altoNote = altoChoicesArr[j];
+                        for (let k = sopranoChoicesArr.length - 1; k >= 0; k--) {
+                            const sopranoNote = sopranoChoicesArr[k];
+
+                            const candidateVoicing: Voicing = [
+                                bassNote,
+                                tenorNote,
+                                altoNote,
+                                sopranoNote,
+                            ];
+                            if (
+                                noOverlap(candidateVoicing) &&
+                                notTooFarApart(candidateVoicing) &&
+                                isCompleteTriad(candidateVoicing, isStrict) &&
+                                noPerfectParallel(candidateVoicing)
+                            ) {
+                                return candidateVoicing;
+                            }
                         }
                     }
                 }
+            } else {
+                // try all possible combination by starting with 'lower' note.
+                for (let i = 0; i < sopranoChoicesArr.length; i++) {
+                    const sopranoNote = sopranoChoicesArr[i];
+                    for (let j = 0; j < altoChoicesArr.length; j++) {
+                        const altoNote = altoChoicesArr[j];
+                        for (let k = 0; k < tenorChoicesArr.length; k++) {
+                            const tenorNote = tenorChoicesArr[k];
+
+                            const candidateVoicing: Voicing = [
+                                bassNote,
+                                tenorNote,
+                                altoNote,
+                                sopranoNote,
+                            ];
+                            if (
+                                noOverlap(candidateVoicing) &&
+                                notTooFarApart(candidateVoicing) &&
+                                isCompleteTriad(candidateVoicing, isStrict) &&
+                                noPerfectParallel(candidateVoicing)
+                            ) {
+                                return candidateVoicing;
+                            }
+                        }
+                    }
+                }              
             }
         };
 
@@ -498,7 +531,7 @@ function SoundProvider({ children }: { children: React.ReactNode }) {
         oscs.sopranoOsc?.stop();
 
         setOscs(initialOscs);
-        setCurrChord(initialCurrChord);
+        setCurrChord(notPlayingChord);
     };
 
     return (

@@ -1,6 +1,6 @@
 export type ChordType = "major" | "minor";
 
-export type CurrChord = {
+export type Chord = {
     bass: null | number;
     tenor: null | number;
     alto: null | number;

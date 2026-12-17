@@ -21,8 +21,8 @@ This is CS50x final project by Wannika Kuankachorn.
 
 ### Links
 
-Video Demo: [Youtube](https://youtu.be/6IMRySl7ZEk)
-Preview Site: [Vercel](https://cs50x-final-project.vercel.app/)
+-   Video Demo: [Youtube](https://youtu.be/6IMRySl7ZEk)
+-   Preview Site: [Vercel](https://cs50x-final-project.vercel.app/)
 
 ### Description
 
@@ -52,7 +52,7 @@ for (let i = 5; i <= 40; i++) {
 }
 ```
 
-The reason I start with 5 (instead of 0) is that I want the note C (or _Do_) to be the number that when divided by 12, there's no remainder. As the keyboard will start with note F, it has to be 5.
+The reason I start with 5 (instead of 0) is that I want the note C (or _Do_) to be the number that when divided by 12, there's no remainder (this is for my sanity). As the keyboard will start with note F, it has to be 5.
 
 ### `context/` folder
 
@@ -305,7 +305,7 @@ const check = (
 
 The function will try all the possible combinations of 3 upper voices. The bass note that is chosen earlier will come into consideration as well. And here are things this function will check:
 
-1.  There's no overlap. Though the ranges for each voice has some overlapping, but bass must NOT be higher than tenor, so on and so forth.
+1.  There's no overlap. Though the ranges for each voice has some overlapping, but _bass_ must NOT be higher than _tenor_, _tenor_ must NOT be higher than _alto_, and _alto_ must NOT be higher than _soprono_.
 
 2.  The distance between soprano and alto (or between alto and tenor) must NOT be more than an octave (or 12 semitones apart).
 
@@ -413,6 +413,20 @@ Third try:
 
 > [!NOTE]
 > When playing the chords along circle of fifth, either clockwise or anti-clockwise direction. It can only be either _good_ or _ok_ voicing.
+
+**UPDATE (December 2026)**
+
+As soprano line tends to get lower and lower, which is because `check` function try all possible combination by starting with _lower_ note.
+
+So I detect more if the soprano line is already quite low, and if it's the case, `check` function will try all possible combination by starting with _higher_ note.
+
+```
+if (sopranoIsLow(currChord.soprano)) {
+    // form chord by starting with 'higher' note
+} else {
+    // form chord by starting with 'lower' note
+}
+```
 
 ### `components/` folder
 
@@ -544,7 +558,8 @@ And in `Circle` component, how I arrange all the chord symbols in circle like a 
 ))}
 ```
 
-> [!NOTE] > `findCircleArr()` returns an array of 12 objects. Each object has `chordSymbol` property, for rendering visually; and `rootNote` property, this is the value to be passed into the function when it's clicked.
+> [!NOTE]
+> `findCircleArr()` returns an array of 12 objects. Each object has `chordSymbol` property, for rendering visually; and `rootNote` property, this is the value to be passed into the function when it's clicked.
 
 And how the sound can be played automatically is by using `setInterval`.
 
@@ -567,7 +582,7 @@ useEffect(() => {
 
 ## Inspirations
 
-1. Web Audio API is the tool that appeal to me from the very first. It's the tool that I want to be good at. And as I was thinking what my final project should be, I just wanted to somehow use Web Audio API.
+1. Web Audio API is the tool that interest me greatly from the very first. It's the tool that I want to be good at. And as I was thinking what my final project should be, I just wanted to somehow use Web Audio API.
 
 2. Ever since I started learning how to code, which is the subject that probably has the best resources online, I have encountered many _interactive_ lessons and examples. And in my opinion, it works so well for certain contents. And it makes me think that it would be nice if there are something like that in other subjects as well.
 
