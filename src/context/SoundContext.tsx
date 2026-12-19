@@ -56,6 +56,15 @@ function SoundProvider({ children }: { children: React.ReactNode }) {
     const [currChord, setCurrChord] = useState<Chord>(notPlayingChord);
     const [oscs, setOscs] = useState<Oscs>(initialOscs);
 
+    // const [count, setCount] = useState({
+    //     good: 0,
+    //     ok: 0,
+    //     notVeryGood: 0,
+    //     notTooBad: 0,
+    //     bad: 0,
+    //     fallback: 0
+    // })
+
     const changeChordType = (type: ChordType) => {
         setChordType(type);
     };
@@ -65,7 +74,8 @@ function SoundProvider({ children }: { children: React.ReactNode }) {
     };
 
     const playNote = (note: number) => {
-        if (currChord.bass !== null) return;
+        // when the chords are playing, we won't be able to interact with the keyboard
+        if (currChord.bass !== null) return;     
 
         // simply to trigger styles change on the keyboard
         setCurrChord((prevState) => ({ ...prevState, soprano: note }));
@@ -210,11 +220,21 @@ function SoundProvider({ children }: { children: React.ReactNode }) {
             for (let note = range[0]; note <= range[1]; note++) {
                 if (nextTriad.includes(note % 12)) {
                     const interval = Math.abs(currNote - note);
+
+                    // I implement it in this way so that when I want to use not only good choice, 
+                    // I don't have to: `[ ...choices.good, ...choices.notVeryGood]`
+                    // Instead, I can simply: `choices.notVeryGood`
+                    // And this is automatically sorted.
                     if (interval <= 2) {
                         choices.good.push(note);
-                    } else if (interval <= 4) {
                         choices.notVeryGood.push(note);
-                    } else if (interval === 5) {
+                        choices.bad.push(note);
+                    } else if (interval <= 4) {
+                        // may jump to major 3rd
+                        choices.notVeryGood.push(note);
+                        choices.bad.push(note);
+                    } else if (interval === 5 || interval === 7) {
+                        // may be perfect 4th or perfect 5th, but NOT tritone
                         choices.bad.push(note);
                     }
                 }
@@ -389,46 +409,43 @@ function SoundProvider({ children }: { children: React.ReactNode }) {
             true
         );
         if (goodVoicing) {
+            // setCount(state => ({ ...state, good: state.good + 1}))
             return goodVoicing;
         }
 
         const okVoicing = check(
-            [...sopranoChoices.good, ...sopranoChoices.notVeryGood],
-            [...altoChoices.good, ...altoChoices.notVeryGood],
-            [...tenorChoices.good, ...tenorChoices.notVeryGood],
+            sopranoChoices.notVeryGood,
+            altoChoices.notVeryGood,
+            tenorChoices.notVeryGood,
             true
         );
         if (okVoicing) {
+            // setCount(state => ({ ...state, ok: state.ok + 1}))
             return okVoicing;
         }
 
         const notVeryGoodVoicing = check(
-            [...sopranoChoices.good, ...sopranoChoices.notVeryGood],
-            [...altoChoices.good, ...altoChoices.notVeryGood],
-            [...tenorChoices.good, ...tenorChoices.notVeryGood],
+            sopranoChoices.notVeryGood,
+            altoChoices.notVeryGood,
+            tenorChoices.notVeryGood,
             false
         );
         if (notVeryGoodVoicing) {
+            // setCount(state => ({ ...state, notVeryGood: state.notVeryGood + 1}))
             return notVeryGoodVoicing;
         }
 
-        // Array of bad choices can have no values at all in some cases.
-        // So this if check is a slight optimization
-        if (
-            sopranoChoices.bad.length !== 0 ||
-            altoChoices.bad.length !== 0 ||
-            tenorChoices.bad.length !== 0
-        ) {
-            const badVoicing = check(
-                Object.values(sopranoChoices).flat(),
-                Object.values(altoChoices).flat(),
-                Object.values(tenorChoices).flat(),
-                false
-            );
-            if (badVoicing) {
-                return badVoicing;
-            }
+        const badVoicing = check(
+            sopranoChoices.bad,
+            altoChoices.bad,
+            tenorChoices.bad,
+            false
+        );
+        if (badVoicing) {
+            // setCount(state => ({ ...state, bad: state.bad + 1}))
+            return badVoicing;
         }
+        
 
         // If bass note is the root, try changing the bass note to the third
         if (nextTriad.indexOf(bassNote) === 0) {
@@ -438,18 +455,20 @@ function SoundProvider({ children }: { children: React.ReactNode }) {
             if (nextTriad.indexOf(newBassNote) !== 0) {
                 bassNote = newBassNote;
                 const notTooBadVoicing = check(
-                    [...sopranoChoices.good, ...sopranoChoices.notVeryGood],
-                    [...altoChoices.good, ...altoChoices.notVeryGood],
-                    [...tenorChoices.good, ...tenorChoices.notVeryGood],
+                    sopranoChoices.notVeryGood,
+                    altoChoices.notVeryGood,
+                    tenorChoices.notVeryGood,
                     false
                 );
                 if (notTooBadVoicing) {
+                    // setCount(state => ({ ...state, notTooBad: state.notTooBad + 1}))
                     return notTooBadVoicing;
                 }
             }
         }
 
         // fallback
+        // setCount(state => ({ ...state, fallback: state.fallback + 1}))
         return findStartingChord();
     };
     //================ (end) VOICING FUNCTION ==================
@@ -525,6 +544,8 @@ function SoundProvider({ children }: { children: React.ReactNode }) {
     };
 
     const stopChord = () => {
+        if (currChord.bass === null) return    // The chord is not playing anyway
+
         oscs.bassOsc?.stop();
         oscs.tenorOsc?.stop();
         oscs.altoOsc?.stop();
@@ -532,6 +553,16 @@ function SoundProvider({ children }: { children: React.ReactNode }) {
 
         setOscs(initialOscs);
         setCurrChord(notPlayingChord);
+
+        // console.log(count)
+        // setCount({
+        //     good: 0,
+        //     ok: 0,
+        //     notVeryGood: 0,
+        //     notTooBad: 0,
+        //     bad: 0,
+        //     fallback: 0
+        // })
     };
 
     return (
