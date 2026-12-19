@@ -305,17 +305,32 @@ const check = (
 
 The function will try all the possible combinations of 3 upper voices. The bass note that is chosen earlier will come into consideration as well. And here are things this function will check:
 
-1.  There's no overlap. Though the ranges for each voice has some overlapping, but _bass_ must NOT be higher than _tenor_, _tenor_ must NOT be higher than _alto_, and _alto_ must NOT be higher than _soprono_.
+**1. No overlap**
 
-2.  The distance between soprano and alto (or between alto and tenor) must NOT be more than an octave (or 12 semitones apart).
+Though the ranges for each voice has some overlapping, but _bass_ must NOT be higher than _tenor_, _tenor_ must NOT be higher than _alto_, and _alto_ must NOT be higher than _soprono_.
 
-3.  As I said earlier that the preferable note choices for triad chord in 4-part voicing is to double _root_ (2 _root_ notes, 1 _third_ and 1 _fifth_). The `check()` function will check for this as well.
+**2. Each line is not too far apart**  
+
+The distance between soprano-alto and alto-tenor must NOT be more than an octave (or 12 semitones apart).
+
+But it's ok if bass-tenor is more than an octave apart
+
+**3. The chord is complete triad**   
+
+As I said earlier that the preferable note choices for triad chord in 4-part voicing is to double _root_ (2 _root_ notes, 1 _third_ and 1 _fifth_). The `check()` function will check for this as well.
 
 But you may notice that there's `isStrict` parameter. And if the value is `false`, the note choices can also double _third_ or double _fifth_, and it can also be 3 _root_ notes and 1 _third_.
 
-4. Here comes the main reason for all these troubles: _perfect parallel_. And here are some examples:
+> [!NOTE]
+> Some sources on the internet might be a bit different from this, but I would rather stick with the way I was taught. Anyway, they are not hard and fast rules, but as I'm simply demonstarting Circle of Fifth, not composing, there's no good reason not to follow them.
+
+**4. No _perfect parallel_.**  
+
+Here comes the main reason for all these troubles. And these are some examples:
 
 ![perfect parallels](/README_assets/perfect%20parallels.png)
+
+(Image Source: [Music Theory for the 21st-Century Classroom](https://musictheory.pugetsound.edu/mt21c/ObjectionableParallels.html))
 
 It's when any 2 same voices (whether between bass and soprano, or tenor and alto, or any voices), form perfect fifth or perfect eighth (octave) consecutively. And you may see how this can easily happen if we are not careful; there are perfect fifth everywhere in major and minor chord!
 
@@ -332,7 +347,7 @@ How to find note choices for the 3 upper voices are a bit more complicated than 
 }
 ```
 
-What is considered _good choices_ are just the notes that don't jump far from the current note. _Not-very-good choices_ are notes that are just further, and _bad choices_ even further.
+What is considered _good choices_ are just the notes that don't jump far from the current note. _not-very-good choices_ are notes that are just further, and _bad choices_ even further.
 
 In this situation where there's no melody to be considered, we just have to try to minimize the movement of 3 upper voices to ensure the smoothness, whereas the bass voice is the only part that will have more movement.
 
@@ -350,18 +365,18 @@ if (goodVoicing) {
 }
 ```
 
-First, I will pass only the good choices. And if there's the returned value from `check()`, I will return it from the voicing function immediately. But if there isn't, then I will pass more choices:
+First, I will pass the _good_ choices. And if there's the returned value from `check()`, I will return it from the voicing function immediately. But if there isn't, then I will pass _not-very-good_ choices, which have more options:
 
 ```
 const okVoicing = check(
-    [...sopranoChoices.good, ...sopranoChoices.notVeryGood],
-    [...altoChoices.good, ...altoChoices.notVeryGood],
-    [...tenorChoices.good, ...tenorChoices.notVeryGood],
+    sopranoChoices.notVeryGood,
+    altoChoices.notVeryGood,
+    tenorChoices.notVeryGood,
     true
 );
 ```
 
-If there's still no returned value, then more choices. And the value of the last parameter (`isStrict`) will start to be `false`.
+If there's still no returned value, then the value of the last parameter (`isStrict`) will start to be `false`. Then _bad_ choices.
 
 One final attempt is to try changing the bass note. But this only apply when bass note is the _root_, which will be changed to the _third_. (If it's already the _third_, then go staight to the fallback.)
 
@@ -427,6 +442,9 @@ if (sopranoIsLow(currChord.soprano)) {
     // form chord by starting with 'lower' note
 }
 ```
+
+> [!NOTE]
+> These changes don't produce more _good_ voicings. It's just that the soprano line don't get lower and lower any more.
 
 ### `components/` folder
 
@@ -586,7 +604,7 @@ useEffect(() => {
 
 2. Ever since I started learning how to code, which is the subject that probably has the best resources online, I have encountered many _interactive_ lessons and examples. And in my opinion, it works so well for certain contents. And it makes me think that it would be nice if there are something like that in other subjects as well.
 
-3. Music is difficult, but it's even more difficult when we try to talk about it. And whenever we do, it can potentially sound super complicated. And I think the main reason is because of all the weird vocabularies like triad, inversion, cadence, major, minor etc., which are just necessary (and unavoidable) when we try to refer to certain note or something, but they are not essential at all.
+3. It's difficult to talk about music (NOT exactly that music is difficult), because if words alone are sufficient, there would be no need for music. Anyway, whenever we do try to talk about it, it can potentially sound super complicated. And I think the main reason is because of all the weird vocabularies like triad, inversion, cadence, major, minor etc., which are just necessary (and unavoidable) when we try to refer to certain note or something, but they are not essential at all.
 
 So, this project is the result of all these. It's my attempt, as many others has attempted before, to clarify Circle of Fifth. It invites users to forget all the weird vocabularies (you can even forget what perfect fifth is), and focus on the essential, which is how it sounds like.
 
